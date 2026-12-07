@@ -118,6 +118,20 @@ jobs:
         if: steps.check.outputs.skip == 'false'
         run: |
           helm package helm/opcua-server -d .
+          # A published version is never rewritten. helm package is not byte for byte repeatable, and the store signs a chart by the SHA-256 of its
+          # archive, so an archive shipped again has a new hash and no signature (the install answers "waiting for its signature" on the next sweep).
+          # Put the live bytes back over the new copy of anything the live index lists; a new version is not listed and ships as built.
+          if curl -fsSL "https://embernet-ai.github.io/Emberburn/index.yaml" -o "${RUNNER_TEMP:-/tmp}/live-index.yaml"; then
+            for f in ./*.tgz; do
+              [ -e "$f" ] || continue
+              b=$(basename "$f")
+              if grep -q "/$b\$" "${RUNNER_TEMP:-/tmp}/live-index.yaml" && curl -fsSL "https://embernet-ai.github.io/Emberburn/$b" -o "$f.live"; then
+                mv "$f.live" "$f"
+                echo "already published, keeping the live bytes: $b"
+              fi
+              rm -f "$f.live"
+            done
+          fi
           ls -la emberburn-*.tgz
 
       # ── 6. Rebuild the repository index ────────────────────────────
