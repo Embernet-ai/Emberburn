@@ -2,6 +2,7 @@ FROM python:3.11-slim
 
 LABEL org.opencontainers.image.source="https://github.com/Embernet-ai/Emberburn"
 LABEL org.opencontainers.image.description="EmberBurn Industrial IoT Gateway"
+LABEL org.opencontainers.image.licenses="LicenseRef-EmberNet-Source-1.0"
 LABEL maintainer="patrick@fireballz.ai"
 
 WORKDIR /app

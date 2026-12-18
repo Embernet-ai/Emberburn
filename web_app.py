@@ -3,7 +3,7 @@ EmberBurn Web Application
 Flask-based web UI for OPC UA Industrial Gateway
 
 Author: Patrick Ryan, CTO - Fireball Industries
-License: MIT
+License: EmberNet Source License Agreement 1.0 (LicenseRef-EmberNet-Source-1.0)
 """
 
 from flask import Blueprint, render_template, jsonify, request, redirect, url_for

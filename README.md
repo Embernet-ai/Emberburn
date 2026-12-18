@@ -409,7 +409,7 @@ Seriously though, if you have an idea, open an issue. The bar for "should we add
 
 ## License
 
-**MIT**: Do literally whatever you want with this. Fork it, ship it, tattoo the source code on your body. I'm not your mom and this is not legal advice.
+**EmberNet Source License Agreement 1.0.** Self-host it for your own organization for free. Read it, change it, share it under the license. Don't run it as a service for other people, take it apart to copy it, or rebuild it from a clean-room description of how it behaves. Hosting it for others needs a license from us: legal@fireballz.ai. Full text in [LICENSE](LICENSE). Versions released before 2026-12-18 stay under the MIT license they shipped with.
 
 ## One Last Thing
 
