@@ -622,7 +622,7 @@ Built with:
 
 ## 📝 License
 
-Same as the main project. Use it, modify it, ship it to production. Just don't sue me if your plant explodes.
+Same as the main project: the EmberNet Source License Agreement 1.0. Full text in the LICENSE file at the root of the repository.
 
 ---
 

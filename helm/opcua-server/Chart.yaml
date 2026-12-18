@@ -51,6 +51,7 @@ annotations:
   # The EmberNET App Store prints this on the card, so it is the product name
   # and nothing else.
   catalog.cattle.io/display-name: "EmberBurn"
+  artifacthub.io/license: LicenseRef-EmberNet-Source-1.0
   catalog.cattle.io/provides-gvr: "apps/v1/Deployment"
 
   # UI Categories

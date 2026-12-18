@@ -4,7 +4,7 @@ Data Publishers for OPC UA Server
 Supports publishing tag data to multiple protocols: MQTT, REST API, WebSockets, etc.
 
 Author: Your Friendly Neighborhood Engineer
-License: MIT
+License: EmberNet Source License Agreement 1.0 (LicenseRef-EmberNet-Source-1.0)
 """
 
 import importlib
