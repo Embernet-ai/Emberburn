@@ -203,7 +203,7 @@ expand metrics into topics rebuild the hierarchy for free.
 
 **A computed tag is just a tag with an expression.** `dependencies` maps
 expression variables to tag names, which is required for UNS paths. To
-`eval()`, `Power/Meter_01/CurrentA` is three divisions, not a variable. Add
+the expression evaluator, `Power/Meter_01/CurrentA` is three divisions, not a variable. Add
 `window_seconds` for a rolling average, which is what a "15-minute demand"
 point actually is:
 

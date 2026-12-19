@@ -166,6 +166,9 @@ All must pass before committing:
       CVE-2022-25304 mitigation; it monkeypatches a private python-opcua method, so
       a dependency bump can silently un-apply it. The test drives the *unpatched*
       library first, so it fails rather than passing vacuously.
+- [ ] **Computed-tag expression guard**, `python test_expressions.py` → `14/14`.
+      Equivalence with the old `eval()` on every shipped expression, every escape
+      refused, and `apply_chunk_limits()` byte-identical to its v4.1.10 original.
 - [ ] **Sparkplug B wire format**, `pip install amqtt && python test_sparkplug.py`
       → `15/15`. Asserts payloads are protobuf and **not** JSON, which is the bug
       that hid behind an import guard for the life of the project.

@@ -7,9 +7,11 @@ Author: Your Friendly Neighborhood Engineer
 License: EmberNet Source License Agreement 1.0 (LicenseRef-EmberNet-Source-1.0)
 """
 
+import ast
 import importlib
 import json
 import logging
+import operator
 import re
 import os
 import secrets
@@ -4298,6 +4300,189 @@ class SQLitePersistencePublisher(DataPublisher):
             return {}
 
 
+class ExpressionError(ValueError):
+    """A computed-tag expression the evaluator refuses to run."""
+
+
+_EXPR_BINOPS = {
+    ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+    ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv,
+    ast.Mod: operator.mod, ast.Pow: operator.pow,
+    ast.BitAnd: operator.and_, ast.BitOr: operator.or_, ast.BitXor: operator.xor,
+    ast.LShift: operator.lshift, ast.RShift: operator.rshift,
+}
+_EXPR_UNARYOPS = {
+    ast.UAdd: operator.pos, ast.USub: operator.neg,
+    ast.Not: operator.not_, ast.Invert: operator.invert,
+}
+_EXPR_CMPOPS = {
+    ast.Eq: operator.eq, ast.NotEq: operator.ne, ast.Lt: operator.lt,
+    ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
+    ast.Is: operator.is_, ast.IsNot: operator.is_not,
+    ast.In: lambda a, b: a in b, ast.NotIn: lambda a, b: a not in b,
+}
+_EXPR_MAX_LENGTH = 4096
+_EXPR_MAX_SHIFT = 10000      # bits; keeps `1 << 10**9` from eating the process
+_EXPR_MAX_EXPONENT = 10000   # integer powers only; float powers cannot blow up
+
+
+def _expr_check_int_growth(op, left, right):
+    """Refuse integer pow/shift whose result would be unreasonably large."""
+    if isinstance(left, int) and isinstance(right, int):
+        if op in (operator.pow, pow) and abs(right) > _EXPR_MAX_EXPONENT:
+            raise ExpressionError(f"exponent {right} is too large")
+        if op is operator.lshift and right > _EXPR_MAX_SHIFT:
+            raise ExpressionError(f"shift {right} is too large")
+
+
+def evaluate_safe_expression(expression: str, context: Dict[str, Any],
+                             functions: Dict[str, Any]) -> Any:
+    """
+    Evaluate a computed-tag expression by walking its syntax tree.
+
+    Replaces eval(expression, {'__builtins__': {}, ...}), which an empty
+    builtins dict does not make safe: `().__class__.__mro__[1].__subclasses__()`
+    reaches every loaded class through plain attribute access. Here nothing is
+    ever compiled or handed to the interpreter. The tree is validated whole
+    first, so a forbidden node in a branch that would not run is still refused,
+    and then evaluated by hand.
+
+    Allowed: numbers, strings, True/False/None, tuple and list literals, the
+    arithmetic, bitwise, comparison and boolean operators, unary + - not ~,
+    ternaries, names from `context` (or `functions`), and calls to a function
+    named in `functions`. Everything else is refused: attribute access,
+    subscripts, lambdas, comprehensions, f-strings, starred arguments, walrus,
+    and any name that starts with an underscore.
+    """
+    if not isinstance(expression, str):
+        raise ExpressionError(
+            f"expression {expression!r} is not a string ({type(expression).__name__})")
+    if len(expression) > _EXPR_MAX_LENGTH:
+        raise ExpressionError(
+            f"expression is {len(expression)} characters, the limit is {_EXPR_MAX_LENGTH}")
+    try:
+        tree = ast.parse(expression.strip(), mode="eval")
+    except (SyntaxError, ValueError, RecursionError, MemoryError) as e:
+        raise ExpressionError(f"expression '{expression}' does not parse: {e}")
+
+    def refuse(node, why):
+        raise ExpressionError(
+            f"expression '{expression}' is not allowed: {why} "
+            f"({type(node).__name__})")
+
+    def check(node):
+        if isinstance(node, ast.Expression):
+            check(node.body)
+        elif isinstance(node, ast.Constant):
+            if not isinstance(node.value, (int, float, complex, str, bool, type(None))):
+                refuse(node, "unsupported constant")
+        elif isinstance(node, ast.Name):
+            if node.id.startswith("_"):
+                refuse(node, f"name '{node.id}' starts with an underscore")
+        elif isinstance(node, ast.BinOp):
+            if type(node.op) not in _EXPR_BINOPS:
+                refuse(node, "operator")
+            check(node.left)
+            check(node.right)
+        elif isinstance(node, ast.UnaryOp):
+            if type(node.op) not in _EXPR_UNARYOPS:
+                refuse(node, "operator")
+            check(node.operand)
+        elif isinstance(node, ast.BoolOp):
+            for v in node.values:
+                check(v)
+        elif isinstance(node, ast.Compare):
+            for op in node.ops:
+                if type(op) not in _EXPR_CMPOPS:
+                    refuse(node, "comparison")
+            check(node.left)
+            for c in node.comparators:
+                check(c)
+        elif isinstance(node, ast.IfExp):
+            check(node.test)
+            check(node.body)
+            check(node.orelse)
+        elif isinstance(node, (ast.Tuple, ast.List)):
+            for e in node.elts:
+                if isinstance(e, ast.Starred):
+                    refuse(e, "starred value")
+                check(e)
+        elif isinstance(node, ast.Call):
+            if not isinstance(node.func, ast.Name):
+                refuse(node, "only a named function can be called")
+            if node.func.id not in functions:
+                refuse(node, f"function '{node.func.id}' is not available")
+            for a in node.args:
+                if isinstance(a, ast.Starred):
+                    refuse(a, "starred argument")
+                check(a)
+            for kw in node.keywords:
+                if kw.arg is None:
+                    refuse(kw, "** argument")
+                if kw.arg.startswith("_"):
+                    refuse(kw, f"keyword '{kw.arg}' starts with an underscore")
+                check(kw.value)
+        else:
+            refuse(node, "this kind of expression is not supported")
+
+    check(tree)
+
+    def run(node):
+        if isinstance(node, ast.Expression):
+            return run(node.body)
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Name):
+            if node.id in context:
+                return context[node.id]
+            if node.id in functions:
+                return functions[node.id]
+            raise ExpressionError(
+                f"expression '{expression}' uses name '{node.id}', which is not a "
+                "dependency of this tag or an available function")
+        if isinstance(node, ast.BinOp):
+            op = _EXPR_BINOPS[type(node.op)]
+            left, right = run(node.left), run(node.right)
+            _expr_check_int_growth(op, left, right)
+            return op(left, right)
+        if isinstance(node, ast.UnaryOp):
+            return _EXPR_UNARYOPS[type(node.op)](run(node.operand))
+        if isinstance(node, ast.BoolOp):
+            is_and = isinstance(node.op, ast.And)
+            result = None
+            for v in node.values:
+                result = run(v)
+                if is_and and not result:
+                    return result
+                if not is_and and result:
+                    return result
+            return result
+        if isinstance(node, ast.Compare):
+            left = run(node.left)
+            for op, comparator in zip(node.ops, node.comparators):
+                right = run(comparator)
+                if not _EXPR_CMPOPS[type(op)](left, right):
+                    return False
+                left = right
+            return True
+        if isinstance(node, ast.IfExp):
+            return run(node.body) if run(node.test) else run(node.orelse)
+        if isinstance(node, ast.Tuple):
+            return tuple(run(e) for e in node.elts)
+        if isinstance(node, ast.List):
+            return [run(e) for e in node.elts]
+        if isinstance(node, ast.Call):
+            func = functions[node.func.id]
+            args = [run(a) for a in node.args]
+            kwargs = {kw.arg: run(kw.value) for kw in node.keywords}
+            if func is pow and len(args) >= 2:
+                _expr_check_int_growth(pow, args[0], args[1])
+            return func(*args, **kwargs)
+        raise ExpressionError(f"expression '{expression}' is not allowed")
+
+    return run(tree)
+
+
 class DataTransformationPublisher(DataPublisher):
     """
     Data Transformation Publisher - Apply transformations, unit conversions, and computed tags.
@@ -4493,7 +4678,7 @@ class DataTransformationPublisher(DataPublisher):
                 # `dependencies` is either a list of tag names, or a mapping of
                 # {expression_variable: tag_name}. The mapping form exists for
                 # tags whose names are not valid Python identifiers: a UNS path
-                # like "Power/Meter_01/CurrentA" is three divisions to eval(),
+                # like "Power/Meter_01/CurrentA" is three divisions to the evaluator,
                 # not a variable, so it cannot be referenced without an alias.
                 dependencies = computed.get('dependencies', [])
                 if isinstance(dependencies, dict):
@@ -4549,8 +4734,10 @@ class DataTransformationPublisher(DataPublisher):
     
     def _evaluate_expression(self, expression: str, context: Dict[str, Any]) -> Any:
         """
-        Safely evaluate a mathematical expression.
-        
+        Evaluate a mathematical expression with the AST whitelist evaluator.
+
+        Never eval(): see evaluate_safe_expression.
+
         Args:
             expression: Expression to evaluate
             context: Variables available in the expression
@@ -4559,21 +4746,11 @@ class DataTransformationPublisher(DataPublisher):
             Evaluated result
         """
         try:
-            # Create safe evaluation context
-            safe_dict = {
-                '__builtins__': {},
-                **self.safe_functions,
-                **context
-            }
-            
-            # Evaluate expression
-            result = eval(expression, safe_dict)
-            return result
-            
+            return evaluate_safe_expression(expression, context, self.safe_functions)
         except Exception as e:
             self.logger.error(f"Error evaluating expression '{expression}': {e}")
             raise
-    
+
     def _write_transformed_tag(self, tag_name: str, value: Any, timestamp: Optional[float] = None):
         """Write a transformed tag value."""
         # Cache the value
