@@ -580,10 +580,10 @@ Typical transformation performance:
 
 The transformation system uses safe expression evaluation:
 
-- **Restricted Builtins**: No access to file system, network, or system functions
-- **Whitelist Functions**: Only approved math functions available
+- **Syntax-tree whitelist**: Expressions are parsed and walked, never handed to Python's `eval()`. Only numbers, strings, `True`/`False`/`None`, arithmetic, bitwise, comparison and boolean operators, `not`, `a if b else c`, tuple and list literals, tag variables, and calls to the approved math functions are allowed
+- **No attribute access or subscripts**: `x.y`, `x[0]`, lambdas, comprehensions, f-strings and any name starting with an underscore are refused with an error that names the expression
+- **Whitelist Functions**: Only approved math functions can be called
 - **No Imports**: Cannot import modules or execute arbitrary code
-- **Sandboxed**: Expressions run in isolated context
 
 **Safe:**
 ```python
@@ -597,6 +597,7 @@ The transformation system uses safe expression evaluation:
 "__import__('os').system('rm -rf /')"  # ❌ No imports
 "open('/etc/passwd').read()"            # ❌ No file access
 "eval(user_input)"                      # ❌ No nested eval
+"().__class__.__mro__"                  # ❌ No attribute access
 ```
 
 ### Best Practices
@@ -651,12 +652,14 @@ transformation_pub.get_transformed_tags()  # Check computed values
 - Check for division by zero
 - Verify all variables in expression are in dependencies
 - Ensure expression uses only allowed functions
-- Test expression in Python REPL first
+- Test the expression against the evaluator itself
 
 ```python
 # Test expression
+from publishers import evaluate_safe_expression
 context = {"Temperature": 20.5, "SetPoint": 22.0}
-result = eval("(Temperature + SetPoint) / 2", {"__builtins__": {}}, context)
+functions = {"abs": abs, "round": round, "min": min, "max": max}
+result = evaluate_safe_expression("(Temperature + SetPoint) / 2", context, functions)
 ```
 
 #### 4. Tag Not Created

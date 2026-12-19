@@ -20,6 +20,7 @@ on:
       - 'test_profinet.py'
       - 'test_ethercat.py'
       - 'test_signin.py'
+      - 'test_expressions.py'
       - 'embernet_signin.py'
       - 'requirements.txt'
       - '.github/workflows/protocol-tests.yml'
@@ -37,6 +38,7 @@ on:
       - 'test_profinet.py'
       - 'test_ethercat.py'
       - 'test_signin.py'
+      - 'test_expressions.py'
       - 'embernet_signin.py'
       - 'requirements.txt'
       - '.github/workflows/protocol-tests.yml'
@@ -99,3 +101,8 @@ jobs:
           set -o pipefail
           python test_signin.py | tee /tmp/signin.log
           grep -q '^RESULT: PASS$' /tmp/signin.log
+      - name: Computed-tag expressions
+        run: |
+          set -o pipefail
+          python test_expressions.py | tee /tmp/expressions.log
+          grep -q '^14/14$' /tmp/expressions.log

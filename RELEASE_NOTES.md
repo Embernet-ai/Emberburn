@@ -3,6 +3,10 @@
 > These notes lag one version behind by design (RELEASE_CHECKLIST.md §7): they
 > record what has shipped, and the version sitting in the working tree has not.
 
+## v4.9.1, 2026-11-24
+
+EmberBurn has its own mark. The web UI header, the favicon, the Rancher catalog tile and the EmberCORE app tile now show the Emberburn signal flame.
+
 ## v4.9.0, 2026-11-22
 
 EmberBurn signs in through EmberCORE. When you open it from EmberCORE, your tenant role decides what you can do: Admins and Engineers change tags in the web UI, and Operators and Viewers see everything live but read-only. There is nothing to type. This release also carries 4.8.1.

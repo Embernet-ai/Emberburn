@@ -5,6 +5,26 @@ All notable changes to EmberBurn Industrial IoT Gateway will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.9.2] - 2026-12-19: Computed-Tag Expressions Can No Longer Run Code
+
+### Security
+
+- **Computed-tag and custom-transformation expressions are no longer handed to
+  Python's `eval()`.** An empty `__builtins__` does not make `eval()` safe:
+  `().__class__.__mro__[1].__subclasses__()` reaches every loaded class through
+  plain attribute access, so anyone able to set a computed tag expression could
+  run code inside the EmberBurn process. Found by Eric Seme. Expressions are now
+  parsed and walked against a whitelist: numbers, strings, `True`/`False`/`None`,
+  arithmetic, bitwise, comparison and boolean operators, `not`, ternaries, tuple
+  and list literals, tag variables, and calls to the approved math functions.
+  Attribute access, subscripts, lambdas, comprehensions, f-strings, starred
+  arguments and underscore names are refused with an error naming the expression,
+  and the whole tree is checked before any of it runs. Every expression in the
+  shipped configs and docs gives the same result as before. `test_expressions.py`
+  carries the equivalence set and 72 escape attempts.
+- The CVE-2022-25304 mitigation (`apply_chunk_limits()`) and the dependency audit
+  are unchanged.
+
 ## [4.9.1] - 2026-11-24: The Official Emberburn Mark
 
 ### Changed
