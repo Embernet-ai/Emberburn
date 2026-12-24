@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `test_plasma_box.py` (14 checks) covers registering once, polling, applying a changed config, restarting, a wrong secret or key, an archive
   that reaches outside its directory, and a controller that is down; the log never carries the key or the secret.
 
+### Fixed
+
+- **The Modbus TCP publisher starts again on pymodbus 3.17.** 3.17 moved the device identity from an argument of `SimDevice` into the
+  control block it takes as `mcb`, so the publisher failed to start with `unexpected keyword argument 'identity'`, which the protocol test
+  caught on the runner. The publisher asks the installed class which form it takes, so the whole range in `requirements.txt` works.
+
 ## [4.9.2] - 2026-12-19: Computed-Tag Expressions Can No Longer Run Code
 
 ### Security
