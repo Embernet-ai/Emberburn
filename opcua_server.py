@@ -1694,6 +1694,10 @@ class OPCUAServer:
             self.server.start()
             
             self.logger.info(f"OPC UA Server started at {self.server.endpoint}")
+
+            # Plasma box mode: runs only when PLASMA_BOX_URL is set (see plasma_box.py).
+            from plasma_box import start_from_env
+            self.plasma_box = start_from_env(self.logger)
             
             # Initialize and start data publishers
             if self.full_config:
@@ -1735,6 +1739,9 @@ class OPCUAServer:
     def shutdown(self):
         """Gracefully shutdown the server."""
         self.logger.info("Shutting down server...")
+
+        if getattr(self, "plasma_box", None):
+            self.plasma_box.stop()
         
         # Stop publishers first
         if self.publisher_manager:

@@ -36,7 +36,7 @@ pod:
 emberburn:
   image:
     repository: ghcr.io/embernet-ai/emberburn
-    tag: "4.9.2"
+    tag: "4.10.0"
     pullPolicy: IfNotPresent # Use Always for development, IfNotPresent for production
 
   # OPC UA Server configuration
@@ -688,6 +688,20 @@ tenantLabels: {}
 #  embernet.ai/tenant: "tranetech-ut3"
 #  embernet.ai/deployed-by: "patrick@fireballz.ai"
 #  embernet.ai/deployment-id: "abc123"
+
+# ── Plasma box mode ─────────────────────────────────────────────────────────
+# EmberBurn behaves as one network box that a Plasma controller manages: it registers with an organization's shared secret, then makes the
+# same calls a real box's config agent makes (checksum every interval, download and apply a changed config, report, update-info). The
+# config is unpacked under /app/data/plasma-box and nothing on the host is touched. Empty `url` leaves the mode off because it cannot run
+# without a controller and an organization's secret. The device's id and key are kept on the data volume, so persistence must stay on.
+plasmaBox:
+  url: ""                     # for example https://plasma-api.embernet.ai
+  secret: ""                  # the organization's registration secret (the chart makes a Secret from it)
+  existingSecret: ""          # or the name of a Secret that holds it under the key `secret`
+  name: "emberburn-box"       # the device name in Plasma
+  mac: "02:00:00:00:00:01"    # the device's MAC address, unique within the organization
+  interval: 300               # seconds between polls, as a real box's agent
+  bootDelay: 120              # seconds before the first poll, as a real box's agent
 
 # ── EmberCORE sign-in ────────────────────────────────────────────────────────
 # The App Store passes the dashboard's public key here. With it set, the web UI
