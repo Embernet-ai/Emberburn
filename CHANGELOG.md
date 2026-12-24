@@ -5,6 +5,15 @@ All notable changes to EmberBurn Industrial IoT Gateway will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.1] - 2026-12-24: A New Plasma Box Secret Reaches the Running Pod
+
+### Fixed
+
+- **Changing `plasmaBox.secret` now restarts the pod.** The secret reaches the pod as an environment variable, and a pod reads its environment only
+  when it starts, so a rotated secret rolled out as a new Secret object while the running pod kept the old value and kept being refused by the
+  controller. The pod template now carries a checksum of the box secret, the way it already carries one for the config, so every secret change
+  rolls the pod.
+
 ## [4.10.0] - 2026-12-24: Plasma Box Mode
 
 ### Added
