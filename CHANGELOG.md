@@ -5,6 +5,14 @@ All notable changes to EmberBurn Industrial IoT Gateway will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.2] - 2026-12-24: The Chart Publishes After Its Image
+
+### Fixed
+
+- **The chart is published after its image is built, not before.** The chart workflow ran on the push to main, which is before the version tag exists,
+  so it found no image and failed for 4.10.0 and 4.10.1 until it was run again by hand. It now runs when the tag's image build finishes, checks the
+  chart version matches that tag, and publishes. A release needs nothing run by hand.
+
 ## [4.10.1] - 2026-12-24: A New Plasma Box Secret Reaches the Running Pod
 
 ### Fixed
