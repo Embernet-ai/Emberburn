@@ -47,14 +47,16 @@ jobs:
       # ── 3. Read chart version ──────────────────────────────────────
       - name: Read chart version
         id: chart
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BUILT_TAG: ${{ github.event.workflow_run.head_branch }}
         run: |
           VERSION=$(grep '^version:' helm/opcua-server/Chart.yaml | awk '{print $2}')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "📦 Chart version: $VERSION"
           # A tag's image build publishes the chart of the same version only.
-          if [ "${{ github.event_name }}" = "workflow_run" ] && \
-             [ "v$VERSION" != "${{ github.event.workflow_run.head_branch }}" ]; then
-            echo "::error::Chart version $VERSION on main does not match the built tag ${{ github.event.workflow_run.head_branch }}."
+          if [ "$EVENT_NAME" = "workflow_run" ] && [ "v$VERSION" != "$BUILT_TAG" ]; then
+            echo "::error::Chart version $VERSION on main does not match the built tag $BUILT_TAG."
             exit 1
           fi
 
