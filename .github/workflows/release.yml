@@ -1,14 +1,15 @@
 name: Package & Publish Helm Chart
 
 # ── Trigger ──────────────────────────────────────────────────────────
-# Runs whenever chart source files change on main, or manually.
+# Runs when the tag's image build has finished and succeeded, so the image the
+# chart points at always exists before the chart is published. It used to run
+# on every push to main that touched helm/**, which is before the tag exists,
+# and failed for 4.10.0 and 4.10.1. It can also be run by hand.
 # Does NOT trigger on index.yaml / *.tgz changes (those are outputs).
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'helm/**'
-      - '.github/workflows/release.yml'
+  workflow_run:
+    workflows: ["Build EmberBurn Docker Image (Multi-Architecture)"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -23,12 +24,17 @@ concurrency:
 
 jobs:
   package:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
     steps:
       # ── 1. Checkout with full history ──────────────────────────────
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -45,6 +51,12 @@ jobs:
           VERSION=$(grep '^version:' helm/opcua-server/Chart.yaml | awk '{print $2}')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "📦 Chart version: $VERSION"
+          # A tag's image build publishes the chart of the same version only.
+          if [ "${{ github.event_name }}" = "workflow_run" ] && \
+             [ "v$VERSION" != "${{ github.event.workflow_run.head_branch }}" ]; then
+            echo "::error::Chart version $VERSION on main does not match the built tag ${{ github.event.workflow_run.head_branch }}."
+            exit 1
+          fi
 
       # ── 4. Check if this version is already indexed ────────────────
       - name: Check if already published
