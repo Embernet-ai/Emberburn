@@ -9,6 +9,7 @@ License: EmberNet Source License Agreement 1.0 (LicenseRef-EmberNet-Source-1.0)
 
 import ast
 import importlib
+import inspect
 import json
 import logging
 import operator
@@ -69,6 +70,10 @@ try:
     from pymodbus.server import ModbusTcpServer
     from pymodbus.simulator import DataType, SimData, SimDevice
     from pymodbus.pdu.device import ModbusDeviceIdentification
+    try:
+        from pymodbus.pdu.device import ModbusControlBlock
+    except ImportError:  # pymodbus 3.16 takes the identity on the SimDevice itself
+        ModbusControlBlock = None
     MODBUS_AVAILABLE = True
 except ImportError as _modbus_import_error:
     MODBUS_AVAILABLE = False
@@ -2146,11 +2151,14 @@ class ModbusTCPPublisher(DataPublisher):
             # One device, 65535 registers (addresses 0 to 65534) initialised to 0. The
             # registers are shared: holding registers, input registers and coils all
             # read the same cells.
-            device = SimDevice(
-                self.unit_id,
-                simdata=[SimData(0, count=65535, values=0, datatype=DataType.REGISTERS)],
-                identity=identity,
-            )
+            # pymodbus 3.17 moved the identity from a SimDevice argument into the control block it takes as `mcb`;
+            # 3.16 still takes `identity`. Ask the installed class which, so the range in requirements.txt keeps working.
+            sim_args = dict(simdata=[SimData(0, count=65535, values=0, datatype=DataType.REGISTERS)])
+            if "mcb" in inspect.signature(SimDevice.__init__).parameters and ModbusControlBlock is not None:
+                sim_args["mcb"] = ModbusControlBlock(identity)
+            else:
+                sim_args["identity"] = identity
+            device = SimDevice(self.unit_id, **sim_args)
 
             ready = threading.Event()
             failure: list = []

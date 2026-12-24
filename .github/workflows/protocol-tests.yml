@@ -20,6 +20,8 @@ on:
       - 'test_profinet.py'
       - 'test_ethercat.py'
       - 'test_signin.py'
+      - 'test_plasma_box.py'
+      - 'plasma_box.py'
       - 'test_expressions.py'
       - 'embernet_signin.py'
       - 'requirements.txt'
@@ -38,6 +40,8 @@ on:
       - 'test_profinet.py'
       - 'test_ethercat.py'
       - 'test_signin.py'
+      - 'test_plasma_box.py'
+      - 'plasma_box.py'
       - 'test_expressions.py'
       - 'embernet_signin.py'
       - 'requirements.txt'
@@ -106,3 +110,8 @@ jobs:
           set -o pipefail
           python test_expressions.py | tee /tmp/expressions.log
           grep -q '^14/14$' /tmp/expressions.log
+      - name: Plasma box mode
+        run: |
+          set -o pipefail
+          python test_plasma_box.py | tee /tmp/plasma_box.log
+          grep -q '^RESULT: 14/14$' /tmp/plasma_box.log

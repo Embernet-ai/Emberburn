@@ -131,6 +131,25 @@ spec:
           API server. The metrics Service reaches it by port number instead.
         */}}
         env:
+        {{- if .Values.plasmaBox.url }}
+        - name: PLASMA_BOX_URL
+          value: {{ .Values.plasmaBox.url | quote }}
+        - name: PLASMA_BOX_NAME
+          value: {{ .Values.plasmaBox.name | quote }}
+        - name: PLASMA_BOX_MAC
+          value: {{ .Values.plasmaBox.mac | quote }}
+        - name: PLASMA_BOX_INTERVAL
+          value: {{ .Values.plasmaBox.interval | quote }}
+        - name: PLASMA_BOX_BOOT_DELAY
+          value: {{ .Values.plasmaBox.bootDelay | quote }}
+        - name: PLASMA_BOX_STATE
+          value: {{ printf "%s/plasma-box" .Values.persistence.mountPath | quote }}
+        - name: PLASMA_BOX_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: {{ .Values.plasmaBox.existingSecret | default (printf "%s-plasma-box" (include "emberburn.fullname" .)) }}
+              key: secret
+        {{- end }}
         {{- if include "emberburn.signinOn" . }}
         # EmberCORE sign-in: the dashboard's PUBLIC key (the private half never
         # leaves the dashboard), and the one app this chart's tokens are for.

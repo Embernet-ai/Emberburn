@@ -3,6 +3,10 @@
 > These notes lag one version behind by design (RELEASE_CHECKLIST.md §7): they
 > record what has shipped, and the version sitting in the working tree has not.
 
+## v4.9.2, 2026-12-19
+
+Computed-tag and custom-transformation expressions can no longer run code inside EmberBurn. They are checked against a list of approved operations before any of them runs, and every expression in the shipped configs and docs gives the same result as before.
+
 ## v4.9.1, 2026-11-24
 
 EmberBurn has its own mark. The web UI header, the favicon, the Rancher catalog tile and the EmberCORE app tile now show the Emberburn signal flame.

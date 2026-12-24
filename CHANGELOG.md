@@ -5,6 +5,24 @@ All notable changes to EmberBurn Industrial IoT Gateway will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.0] - 2026-12-24: Plasma Box Mode
+
+### Added
+
+- **EmberBurn can act as one network box that a Plasma controller manages.** Set `plasmaBox.url` and the organization's registration secret and
+  it registers, then makes the same calls a real box's config agent makes, on the same cadence: the checksum every 300 seconds, a download and
+  an apply only when the config changed, a status report, and the model and OS it runs on. The config is unpacked under its own data volume and
+  nothing on the host is touched, so a controller can be exercised end to end with no real box at risk. The device's id and key are kept on the
+  volume, so a restart does not register again. Off unless `plasmaBox.url` is set, since it cannot run without a controller and a secret.
+  `test_plasma_box.py` (14 checks) covers registering once, polling, applying a changed config, restarting, a wrong secret or key, an archive
+  that reaches outside its directory, and a controller that is down; the log never carries the key or the secret.
+
+### Fixed
+
+- **The Modbus TCP publisher starts again on pymodbus 3.17.** 3.17 moved the device identity from an argument of `SimDevice` into the
+  control block it takes as `mcb`, so the publisher failed to start with `unexpected keyword argument 'identity'`, which the protocol test
+  caught on the runner. The publisher asks the installed class which form it takes, so the whole range in `requirements.txt` works.
+
 ## [4.9.2] - 2026-12-19: Computed-Tag Expressions Can No Longer Run Code
 
 ### Security
