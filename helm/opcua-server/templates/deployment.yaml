@@ -42,6 +42,7 @@ spec:
         {{- end }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+        checksum/plasma-box: {{ include (print $.Template.BasePath "/secret-plasma-box.yaml") . | sha256sum }}
         # Read from pod annotations too, not just the Service — setting it only
         # on the Service leaves node cards showing a generic glyph.
         embernet.ai/app-icon: {{ include "emberburn.appIcon" . | quote }}
