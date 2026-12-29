@@ -724,11 +724,12 @@ class OPCUAServer:
                 self.logger.debug(f"Wrote transformed tag {tag_name} = {value}")
                 return True
             else:
-                # Create new tag for transformed/computed values
-                if self.server:
-                    objects = self.server.get_objects_node()
-                    idx = self.server.get_namespace_index("http://ignition-edge.example")
-                    myobj = objects.get_child([f"{idx}:IgnitionEdge"])
+                # Create new tag for transformed/computed values, in the device folder
+                # and namespace the server registered at start. This used to look up
+                # a hardcoded namespace ("http://ignition-edge.example") that no server
+                # registers, so every write to a tag that did not exist yet failed.
+                if self.server and self.device_node is not None:
+                    myobj = self.device_node
                     
                     # Determine type from value
                     if isinstance(value, bool):
