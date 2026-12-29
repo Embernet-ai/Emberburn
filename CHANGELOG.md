@@ -5,6 +5,14 @@ All notable changes to EmberBurn Industrial IoT Gateway will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.10.3] - 2026-12-29: A Write to a New Tag Makes the Tag
+
+### Fixed
+
+- **Writing a value to a tag that does not exist yet now creates it.** The REST write and the transformation publisher make a missing tag on the spot, but the code looked for a
+  namespace no server registers (`http://ignition-edge.example`), so every such write failed and the API answered 500 "Failed to write tag". It now creates the tag in the device
+  folder and namespace the server registered at start. This is what kept the training sandbox's nightly reset failing on a freshly installed EmberBurn. `test_write_tag.py` fails without the fix.
+
 ## [4.10.2] - 2026-12-24: The Chart Publishes After Its Image
 
 ### Fixed

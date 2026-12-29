@@ -183,6 +183,7 @@ All must pass before committing:
       and need root (`sudo python test_goose.py`, `test_profinet.py`,
       `test_ethercat.py`, each `2/2`), and the dashboard sign-in
       (`python test_signin.py` → `RESULT: PASS`).
+- [ ] **Tag writes**, `python test_write_tag.py` → `6/6`. A write to a tag that does not exist yet must create it in the registered namespace.
 - [ ] **Docker build** (optional, CI handles multi-arch), `docker build -t emberburn:X.Y.Z .`
 
 ---
