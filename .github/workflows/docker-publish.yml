@@ -15,6 +15,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write   # keyless cosign signing with the GitHub OIDC token
 
     steps:
       - name: Checkout repository
@@ -72,6 +73,56 @@ jobs:
       #     subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
       #     subject-digest: ${{ steps.build.outputs.digest }}
       #     push-to-registry: true
+
+      # Signed and SBOM'd (IEC 62443-4-2 CR 3.4 RE1, CR 7.8; bead c65302): keyless cosign by digest, a CycloneDX SBOM from syft attached as an attestation, both
+      # verified against this workflow's identity. The pattern industrial-dashboard proved on v4.9.333. Pins: cosign-installer v4.1.2 with cosign v3.1.3,
+      # anchore/sbom-action v0.24.4 (download-syft) with syft v1.58.0. The image itself is untouched.
+      - name: Install cosign
+        if: github.event_name != 'pull_request'
+        id: cosign1
+        continue-on-error: true
+        uses: sigstore/cosign-installer@v4.1.2
+        with:
+          cosign-release: v3.1.3
+
+      - name: Wait before installing cosign again
+        if: github.event_name != 'pull_request' && steps.cosign1.outcome == 'failure'
+        run: |
+          echo "::warning::the cosign download failed, trying again in 30 s"
+          sleep 30
+
+      - name: Install cosign (second try)
+        if: github.event_name != 'pull_request' && steps.cosign1.outcome == 'failure'
+        uses: sigstore/cosign-installer@v4.1.2
+        with:
+          cosign-release: v3.1.3
+
+      - name: Install syft
+        if: github.event_name != 'pull_request'
+        id: syft
+        uses: anchore/sbom-action/download-syft@cbc38865ddc58538a945a03d89c790e960422bf2
+        with:
+          syft-version: v1.58.0
+
+      - name: Sign the image, attach its SBOM, and verify both
+        if: github.event_name != 'pull_request'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          REPO: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the build produced no image digest ('$DIGEST')"; exit 1; }
+          REF="${REPO}@${DIGEST}"
+          ID="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/docker-publish.yml@${GITHUB_REF}"
+          ISS="https://token.actions.githubusercontent.com"
+          "$SYFT" scan "$REF" -o "cyclonedx-json=$RUNNER_TEMP/sbom.cdx.json" -q
+          [ -s "$RUNNER_TEMP/sbom.cdx.json" ] || { echo "::error::syft wrote no SBOM"; exit 1; }
+          cosign sign --yes "$REF"
+          cosign attest --yes --type cyclonedx --predicate "$RUNNER_TEMP/sbom.cdx.json" "$REF"
+          cosign verify "$REF" --certificate-identity "$ID" --certificate-oidc-issuer "$ISS" > /dev/null
+          cosign verify-attestation "$REF" --type cyclonedx --certificate-identity "$ID" --certificate-oidc-issuer "$ISS" > /dev/null
+          echo "$REF signed, SBOM attached, both verified for $GITHUB_REF"
 
       - name: Inspect multi-arch manifest
         if: github.event_name != 'pull_request'
